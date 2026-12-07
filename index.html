@@ -1393,10 +1393,7 @@ body{background:radial-gradient(900px 520px at 92% -4%,rgba(0,110,220,.08),trans
       </select></div>
     <div class="f f-q"><label for="f-q">Buscar</label><input id="f-q" type="search" placeholder="Proyecto, titular o comuna" autocomplete="off"></div>
     <div class="acts">
-      <button class="btn pri" id="btn-minuta" type="button">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>
-        <span id="lbl-minuta">Minuta Word</span></button>
-      <button class="btn sec" id="btn-xlsx" type="button">
+      <button class="btn pri" id="btn-xlsx" type="button">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 19h16"/></svg>
         Excel de esta vista</button>
       <button class="btn" id="btn-clear" type="button">Limpiar filtros</button>
@@ -1521,7 +1518,6 @@ body{background:radial-gradient(900px 520px at 92% -4%,rgba(0,110,220,.08),trans
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 <script>
 (function(){
 'use strict';
@@ -1627,7 +1623,6 @@ function init(DATA, CHILE, META, COM){
     $('#f-tipo').value=S.tipo; $('#f-inv').value=S.invMin; $('#f-q').value=S.q;
     $('#mode-C').setAttribute('aria-pressed',S.mode==='C'); $('#mode-P').setAttribute('aria-pressed',S.mode==='P');
     $('#met-n').setAttribute('aria-pressed',S.metric==='n'); $('#met-inv').setAttribute('aria-pressed',S.metric==='inv');
-    $('#lbl-minuta').textContent = S.region==='Nacional' ? 'Minuta Word (Chile)' : 'Minuta Word de '+(S.region==='Interregional'?'proyectos interregionales':S.region);
   }
   function go(fn){ fn(); S.page=0; render(); }
   function toTable(){ const el=$('#sec-tabla'); if(!el) return;
@@ -1654,7 +1649,6 @@ function init(DATA, CHILE, META, COM){
   $('#met-inv').addEventListener('click',()=>go(()=>{S.metric='inv';}));
   $('#btn-clear').addEventListener('click',()=>go(()=>{S.yFrom=YMIN;S.yTo=YMAX;S.month=0;S.estados.clear();S.sectores.clear();S.comuna='';S.tipo='all';S.invMin=0;S.q='';}));
   $('#btn-xlsx').addEventListener('click',()=>exportExcel(false)); $('#t-xlsx').addEventListener('click',()=>exportExcel(true));
-  $('#btn-minuta').addEventListener('click',()=>exportMinuta(S.region));
   $('#m-capa').addEventListener('change',e=>{S.capa=e.target.value;renderMap(CUR,false);});
   $('#m-color').addEventListener('change',e=>{S.color=e.target.value;renderMap(CUR,false);});
   $('#m-base').addEventListener('change',e=>{S.base=e.target.value;applyBase();});
@@ -1793,7 +1787,6 @@ function init(DATA, CHILE, META, COM){
     el.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()=>{
       const r=b.getAttribute('data-r');
       if(b.getAttribute('data-act')==='reg'){ map.closePopup(); S.capa='proj'; $('#m-capa').value='proj'; go(()=>{S.region=r;S.comuna='';}); }
-      else exportMinuta(r);
     }));
   });
   function lblHTML(txt,cls,extra){  return L.divIcon({className:'',html:`<span class="${cls}">${esc(txt)}${extra?`<em>${extra}</em>`:''}</span>`,iconSize:[0,0]}); }
@@ -1854,10 +1847,9 @@ function init(DATA, CHILE, META, COM){
           <div class="r"><span>Proyectos</span><span><b>${fmtN(o.n)}</b></span></div>
           <div class="r"><span>Inversión</span><span><b>MMU$ ${fmtI(o.inv)}</b></span></div>
           <div class="r"><span>Aprobados</span><span>${fmtN(o.e['Aprobado']||0)}</span></div>
-          <button type="button" data-act="reg" data-r="${esc(reg)}">Ver esta región</button>
-          <button type="button" class="o" data-act="min" data-r="${esc(reg)}">Minuta Word</button></div>`);
+          <button type="button" data-act="reg" data-r="${esc(reg)}">Ver esta región</button></div>`);
         mk.addTo(regLayer); });
-      $('#maplegend').innerHTML = `<span><b>${S.metric==='n'?'Proyectos':'Inversión MMU$'} por región</b></span>` + ramp() + '<span><i style="background:#E74100"></i>Región seleccionada</span><span style="color:#6F7F8F">· Clic en un círculo para el detalle y la minuta de esa región</span>';
+      $('#maplegend').innerHTML = `<span><b>${S.metric==='n'?'Proyectos':'Inversión MMU$'} por región</b></span>` + ramp() + '<span><i style="background:#E74100"></i>Región seleccionada</span><span style="color:#6F7F8F">· Clic en un círculo para ver el detalle de esa región</span>';
     }
     const tall = (S.region==='Nacional'||S.region==='Interregional') && matchMedia('(min-width:641px)').matches;
     const wantH = tall ? '860px' : ''; if($('#map').style.height!==wantH){ $('#map').style.height=wantH; map.invalidateSize(); lastFit=null; }
@@ -2200,151 +2192,7 @@ function init(DATA, CHILE, META, COM){
     }catch(e){ console.error(e); toast('No se pudo generar el Excel.'); }
   }
 
-  /* ---------- minuta Word ---------- */
-  function chartPNG(cfg,w,h){
-    const cv=document.createElement('canvas'); cv.width=w; cv.height=h;
-    cfg.options = Object.assign({responsive:false,animation:false,devicePixelRatio:1},cfg.options);
-    cfg.plugins = [{id:'bg',beforeDraw(c){ c.ctx.save(); c.ctx.fillStyle='#fff'; c.ctx.fillRect(0,0,c.width,c.height); c.ctx.restore(); }}].concat(cfg.plugins||[]);
-    const ch=new Chart(cv,cfg); const url=cv.toDataURL('image/png'); ch.destroy();
-    const b=atob(url.split(',')[1]), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u;
-  }
-  async function exportMinuta(region){
-    if(typeof docx==='undefined'){ toast('No se pudo cargar la librería de Word. Revisa tu conexión.'); return; }
-    toast('Armando la minuta…');
-    try{
-      const D = docx, A = D.AlignmentType;
-      const inR = r => region==='Nacional' || r.r===region;
-      const P = DATA.filter(r=>r.p && inR(r) && r.yp>=S.yFrom && r.yp<=S.yTo);
-      const C = DATA.filter(r=>r.k && inR(r) && r.yc>=S.yFrom && r.yc<=S.yTo);
-      const EVAL = DATA.filter(r=>r.p && inR(r) && r.e==='En Calificación');
-      const sum = a => a.reduce((x,r)=>x+r.inv,0), cnt=(a,k)=>a.filter(r=>r.e===k).length;
-      const per = S.yFrom===S.yTo ? 'el año '+S.yFrom : 'el período '+S.yFrom+' a '+S.yTo;
-      const perS = S.yFrom===S.yTo ? ''+S.yFrom : S.yFrom+' – '+S.yTo;
-      const place = regEn(region);
-      const topBy = (arr,keyFn,metric)=>[...agg(arr,keyFn).values()].sort((a,b)=>(metric==='inv'?b.inv-a.inv:b.n-a.n));
-      const runs = (t,o={}) => new D.TextRun(Object.assign({text:t,font:'Arial',size:24},o));
-      const par = (t,o={}) => new D.Paragraph(Object.assign({spacing:{line:360,lineRule:'auto',after:140},alignment:A.JUSTIFIED,children:[runs(t)]},o));
-      const h1 = t => new D.Paragraph({heading:D.HeadingLevel.HEADING_1,children:[new D.TextRun({text:t,font:'Arial',size:28,bold:true,color:'003D6B'})]});
-      const h2 = t => new D.Paragraph({heading:D.HeadingLevel.HEADING_2,children:[new D.TextRun({text:t,font:'Arial',size:24,bold:true,color:'006EDC'})]});
-      const bd = {style:D.BorderStyle.SINGLE,size:4,color:'D9D9D9'}, bds={top:bd,bottom:bd,left:bd,right:bd};
-      const TW = 9360;
-      function table(head,body,widths,aligns,totalRow){
-        const cell=(t,i,o={})=>new D.TableCell({borders:bds,width:{size:widths[i],type:D.WidthType.DXA},verticalAlign:D.VerticalAlign.CENTER,margins:{top:50,bottom:50,left:80,right:80},
-          shading:o.fill?{type:D.ShadingType.CLEAR,color:'auto',fill:o.fill}:undefined,
-          children:[new D.Paragraph({alignment:(aligns&&aligns[i]==='r')?A.RIGHT:A.LEFT,spacing:{line:240,lineRule:'auto',before:0,after:0},children:[new D.TextRun({text:String(t),font:'Arial',size:18,bold:!!o.bold,color:o.color||'1F2933'})]})]});
-        const rows=[new D.TableRow({tableHeader:true,children:head.map((h,i)=>cell(h,i,{fill:'003D6B',color:'FFFFFF',bold:true}))})];
-        body.forEach((r,ri)=>rows.push(new D.TableRow({cantSplit:true,children:r.map((c,i)=>cell(c,i,{fill:ri%2?'F3F5F8':undefined}))})));
-        if(totalRow) rows.push(new D.TableRow({children:totalRow.map((c,i)=>cell(c,i,{fill:'D9D9D9',bold:true}))}));
-        return new D.Table({width:{size:TW,type:D.WidthType.DXA},columnWidths:widths,layout:D.TableLayoutType.FIXED,rows});
-      }
-      const gap = () => new D.Paragraph({spacing:{after:120},children:[]});
-      const kids = [];
-
-      // Encabezado
-      kids.push(new D.Paragraph({spacing:{after:60},children:[new D.TextRun({text:'MINUTA',font:'Arial',size:20,bold:true,color:'E74100',characterSpacing:40})]}));
-      kids.push(new D.Paragraph({spacing:{after:80,line:300,lineRule:'auto'},children:[new D.TextRun({text:'Proyectos en el Sistema de Evaluación de Impacto Ambiental',font:'Arial',size:40,bold:true,color:'003D6B'})]}));
-      kids.push(new D.Paragraph({spacing:{after:160},border:{bottom:{style:D.BorderStyle.SINGLE,size:12,color:'E74100',space:6}},children:[new D.TextRun({text:regFull(region)+'  |  '+perS+'  |  Datos al '+fmtD(CORTE),font:'Arial',size:22,color:'46586B'})]}));
-
-      // 1. Resumen
-      const apr=cnt(C,'Aprobado'), rec=cnt(C,'Rechazado'), des=cnt(C,'Desistido'), noa=cnt(C,'No Admitido a Tramitación');
-      kids.push(h1('1. Resumen'));
-      if(!P.length && !C.length){
-        kids.push(par('En '+per+' no hay proyectos presentados ni calificados '+place+' en los listados descargados del e-SEIA.'));
-      } else {
-        kids.push(par(`En ${per} se presentaron ${fmtN(P.length)} proyectos al SEIA ${place}, con una inversión declarada de MMU$ ${fmtI(sum(P))}. En el mismo lapso se calificaron ${fmtN(C.length)} proyectos: ${fmtN(apr)} aprobados y ${fmtN(rec)} rechazados, además de ${fmtN(des)} desistidos y ${fmtN(noa)} que no fueron admitidos a tramitación.`));
-        const yP = topBy(P,r=>r.yp).sort((a,b)=>b.n-a.n)[0], sP = topBy(P,r=>r.s)[0], sI = topBy(P,r=>r.s,'inv')[0];
-        if(yP && sP) kids.push(par(`El año con más proyectos presentados fue ${yP.k}, con ${fmtN(yP.n)}. El sector con más proyectos es ${sP.k} (${fmtN(sP.n)}, ${fmtP(sP.n/P.length)} del total)${sI&&sI.k!==sP.k?`, y el que concentra más inversión declarada es ${sI.k}, con MMU$ ${fmtI(sI.inv)}`:`, que también concentra la mayor inversión declarada (MMU$ ${fmtI(sP.inv)})`}.`));
-        if(EVAL.length) kids.push(par(`A la fecha de corte hay ${fmtN(EVAL.length)} proyectos en calificación ${place}, que suman MMU$ ${fmtI(sum(EVAL))}.`));
-      }
-
-      // 2. Presentados
-      kids.push(h1('2. Proyectos presentados'));
-      if(P.length){
-        const ys=[]; for(let y=S.yFrom;y<=S.yTo;y++) ys.push(y);
-        const png1 = chartPNG({type:'bar',data:{labels:ys.map(String),datasets:[
-          {label:'Presentados',data:ys.map(y=>P.filter(r=>r.yp===y).length),backgroundColor:'#006EDC',borderRadius:3},
-          {label:'Calificados',data:ys.map(y=>C.filter(r=>r.yc===y).length),backgroundColor:'#E74100',borderRadius:3}]},
-          options:{plugins:{legend:{position:'bottom',labels:{font:{size:20},usePointStyle:true}},title:{display:true,text:'Proyectos presentados y calificados por año',font:{size:24,weight:'bold'},color:'#003D6B'}},
-            scales:{x:{ticks:{font:{size:20}},grid:{display:false}},y:{beginAtZero:true,ticks:{font:{size:20}},grid:{color:'#E8EDF3'}}}}},1240,560);
-        kids.push(new D.Paragraph({alignment:A.CENTER,spacing:{after:120,line:240,lineRule:'auto'},children:[new D.ImageRun({data:png1,type:'png',transformation:{width:620,height:280}})]}));
-        const ga = topBy(P,r=>r.yp).sort((a,b)=>a.k-b.k);
-        kids.push(h2('Presentados por año'));
-        kids.push(table(['Año','Proyectos','Inversión (MMU$)','DIA','EIA'],ga.map(o=>[o.k,fmtN(o.n),fmtI(o.inv),fmtN(P.filter(r=>r.yp===o.k&&r.t==='DIA').length),fmtN(P.filter(r=>r.yp===o.k&&r.t==='EIA').length)]),[1500,1900,2400,1780,1780],['l','r','r','r','r'],
-          ['Total',fmtN(P.length),fmtI(sum(P)),fmtN(P.filter(r=>r.t==='DIA').length),fmtN(P.filter(r=>r.t==='EIA').length)]));
-        kids.push(gap());
-        kids.push(h2('Presentados por sector productivo'));
-        const gs = topBy(P,r=>r.s);
-        kids.push(table(['Sector productivo','Proyectos','% del total','Inversión (MMU$)'],gs.map(o=>[o.k,fmtN(o.n),fmtP(o.n/P.length),fmtI(o.inv)]),[3900,1700,1700,2060],['l','r','r','r']));
-        kids.push(gap());
-        const top8 = topBy(P,r=>r.s,'inv').slice(0,8);
-        const png2 = chartPNG({type:'bar',data:{labels:top8.map(o=>o.k),datasets:[{data:top8.map(o=>Math.round(o.inv*10)/10),backgroundColor:'#003D6B',borderRadius:3}]},
-          options:{indexAxis:'y',plugins:{legend:{display:false},title:{display:true,text:'Inversión declarada por sector (MMU$)',font:{size:24,weight:'bold'},color:'#003D6B'}},
-            scales:{x:{beginAtZero:true,ticks:{font:{size:20}},grid:{color:'#E8EDF3'}},y:{ticks:{font:{size:20}},grid:{display:false}}}}},1240,560);
-        kids.push(new D.Paragraph({alignment:A.CENTER,spacing:{after:120,line:240,lineRule:'auto'},children:[new D.ImageRun({data:png2,type:'png',transformation:{width:620,height:280}})]}));
-        const gc = topBy(P,r=>r.cs).slice(0,3), gr = topBy(P,r=>r.r).slice(0,3);
-        if(region==='Nacional') kids.push(par('Las regiones con más proyectos presentados son '+listJoin(gr.map(o=>`${o.k} (${fmtN(o.n)})`))+'.'));
-        else if(gc.length) kids.push(par('Las comunas con más proyectos presentados son '+listJoin(gc.map(o=>`${o.k} (${fmtN(o.n)})`))+'. Los proyectos que abarcan más de una comuna se cuentan en cada una de ellas.'));
-        kids.push(h2('Diez mayores proyectos presentados'));
-        const t10 = [...P].sort((a,b)=>b.inv-a.inv).slice(0,10);
-        kids.push(table(['Proyecto','Titular','Comuna','MMU$','Estado'],t10.map(r=>[cut(r.n,70),cut(r.ti,34),cut(r.c,22),fmtI(r.inv),EL[r.e]||r.e]),[3500,2100,1400,900,1460],['l','l','l','r','l']));
-      } else kids.push(par('No hay proyectos presentados '+place+' en '+per+'.'));
-
-      // 3. Calificados
-      kids.push(h1('3. Proyectos calificados'));
-      if(C.length){
-        const rate = (apr+rec) ? fmtP(apr/(apr+rec)) : null;
-        const dias = C.filter(r=>r.e==='Aprobado'&&r.dias!=null&&r.dias>=0).map(r=>r.dias);
-        let t = `Entre los ${fmtN(C.length)} proyectos calificados ${place} en ${per}, ${fmtN(apr)} fueron aprobados y ${fmtN(rec)} rechazados`;
-        if(rate) t += `, lo que da una tasa de aprobación de ${rate} sobre los proyectos con resolución de calificación`;
-        t += `. Otros ${fmtN(des)} proyectos fueron desistidos y ${fmtN(noa)} no fueron admitidos a tramitación.`;
-        kids.push(par(t));
-        if(dias.length) kids.push(par(`El plazo promedio entre la presentación y la calificación de los proyectos aprobados fue de ${fmtN(dias.reduce((a,b)=>a+b,0)/dias.length)} días corridos.`));
-        kids.push(h2('Calificados por estado'));
-        const ge = ESTADOS.filter(e=>cnt(C,e.k)).map(e=>{ const a=C.filter(r=>r.e===e.k); return [EL[e.k],fmtN(a.length),fmtP(a.length/C.length),fmtI(sum(a))]; });
-        kids.push(table(['Estado','Proyectos','% del total','Inversión (MMU$)'],ge,[3900,1700,1700,2060],['l','r','r','r'],['Total',fmtN(C.length),'100%',fmtI(sum(C))]));
-        kids.push(gap());
-        kids.push(h2('Calificados por año y estado'));
-        const ys2=[]; for(let y=S.yFrom;y<=S.yTo;y++) ys2.push(y);
-        const rowsY = ys2.map(y=>{ const a=C.filter(r=>r.yc===y); const oth=a.length-['Aprobado','Rechazado','Desistido','No Admitido a Tramitación'].reduce((s,k)=>s+cnt(a,k),0); return [y,fmtN(cnt(a,'Aprobado')),fmtN(cnt(a,'Rechazado')),fmtN(cnt(a,'Desistido')),fmtN(cnt(a,'No Admitido a Tramitación')),fmtN(oth),fmtN(a.length)]; });
-        const othT = C.length-apr-rec-des-noa;
-        kids.push(table(['Año','Aprobados','Rechazados','Desistidos','No admitidos','Otros','Total'],rowsY,[1100,1360,1360,1360,1560,1220,1400],['l','r','r','r','r','r','r'],['Total',fmtN(apr),fmtN(rec),fmtN(des),fmtN(noa),fmtN(othT),fmtN(C.length)]));
-        kids.push(gap());
-        const ap10 = C.filter(r=>r.e==='Aprobado').sort((a,b)=>b.inv-a.inv).slice(0,10);
-        if(ap10.length){ kids.push(h2('Diez mayores proyectos aprobados')); kids.push(table(['Proyecto','Titular','Comuna','MMU$','Calificación'],ap10.map(r=>[cut(r.n,70),cut(r.ti,34),cut(r.c,22),fmtI(r.inv),fmtD(r.fc)]),[3500,2100,1400,900,1460],['l','l','l','r','l'])); }
-      } else kids.push(par('No hay proyectos calificados '+place+' en '+per+'.'));
-
-      // 4. En calificación
-      kids.push(h1('4. Proyectos en calificación a la fecha'));
-      if(EVAL.length){
-        kids.push(par(`Hay ${fmtN(EVAL.length)} proyectos presentados que siguen en calificación ${place}, con una inversión declarada de MMU$ ${fmtI(sum(EVAL))}. Se muestran los diez de mayor inversión.`));
-        kids.push(table(['Proyecto','Titular','Comuna','MMU$','Presentación'],[...EVAL].sort((a,b)=>b.inv-a.inv).slice(0,10).map(r=>[cut(r.n,70),cut(r.ti,34),cut(r.c,22),fmtI(r.inv),fmtD(r.fp)]),[3500,2100,1400,900,1460],['l','l','l','r','l']));
-      } else kids.push(par('No hay proyectos en calificación '+place+' en los listados del '+fmtD(CORTE)+'.'));
-      kids.push(gap());
-
-      // 5. Notas
-      kids.push(h1('5. Notas'));
-      ['Fuente: Servicio de Evaluación Ambiental (SEA), e-SEIA. Listados de proyectos presentados y calificados descargados el '+fmtD(CORTE)+'.',
-       'Los proyectos presentados se agrupan por fecha de presentación y los calificados por fecha de calificación. Un mismo proyecto puede aparecer en ambos conteos.',
-       'La inversión corresponde al monto en millones de dólares (MMU$) declarado por el titular al ingresar el proyecto. No es inversión ejecutada.',
-       'La tasa de aprobación se calcula como aprobados sobre la suma de aprobados y rechazados. El plazo se mide en días corridos entre la presentación y la calificación.',
-       'Los proyectos interregionales se contabilizan aparte y no se suman a ninguna región.']
-        .forEach(t=>kids.push(new D.Paragraph({spacing:{line:300,lineRule:'auto',after:80},children:[new D.TextRun({text:t,font:'Arial',size:20,color:'46586B'})]})));
-
-      const doc = new D.Document({
-        creator:'Análisis SEIA', title:'Minuta proyectos SEIA · '+regFull(region),
-        styles:{default:{document:{run:{font:'Arial',size:24},paragraph:{spacing:{line:360,lineRule:'auto'}}}},
-          paragraphStyles:[
-            {id:'Heading1',name:'Heading 1',basedOn:'Normal',next:'Normal',quickFormat:true,run:{font:'Arial',size:28,bold:true,color:'003D6B'},paragraph:{spacing:{before:320,after:140,line:300,lineRule:'auto'},keepNext:true,outlineLevel:0}},
-            {id:'Heading2',name:'Heading 2',basedOn:'Normal',next:'Normal',quickFormat:true,run:{font:'Arial',size:24,bold:true,color:'006EDC'},paragraph:{spacing:{before:200,after:100,line:300,lineRule:'auto'},keepNext:true,outlineLevel:1}}]},
-        sections:[{properties:{page:{size:{width:12240,height:15840},margin:{top:1440,right:1440,bottom:1300,left:1440}}},
-          footers:{default:new D.Footer({children:[new D.Paragraph({alignment:A.CENTER,children:[new D.TextRun({text:'Página ',font:'Arial',size:18,color:'6F7F8F'}),new D.TextRun({children:[D.PageNumber.CURRENT],font:'Arial',size:18,color:'6F7F8F'}),new D.TextRun({text:' de ',font:'Arial',size:18,color:'6F7F8F'}),new D.TextRun({children:[D.PageNumber.TOTAL_PAGES],font:'Arial',size:18,color:'6F7F8F'})]})]})},
-          children:kids}]});
-      const blob = await D.Packer.toBlob(doc);
-      saveBlob(blob,`Minuta_SEIA_${slug(region==='Nacional'?'Chile':region)}_${S.yFrom}-${S.yTo}.docx`);
-      toast('Minuta lista: revisa tus descargas.');
-    }catch(e){ console.error(e); toast('No se pudo generar la minuta.'); }
-  }
-  window.__seia = {exportMinuta, exportExcel, S, go, render, DATA, map, comLayer, GEO, polyR};
+  window.__seia = {exportExcel, S, go, render, DATA, map, comLayer, GEO, polyR};
 
   render();
   $('#loading').remove();
